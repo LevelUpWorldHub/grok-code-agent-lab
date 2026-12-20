@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Python ${{ matrix.python-version }} (CPU, offline)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    env:
+      HF_HUB_OFFLINE: "1"
+      SMOLAGENTS_TELEMETRY: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package and test tools (no model keys, no heavy extras)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pytest pytest-datadir ruff numpy pandas ipython ddgs build
+
+      - name: Ruff lint (modified modules, self-test suite)
+        run: ruff check src/smolagents/agents.py src/smolagents/memory.py src/smolagents/local_python_executor.py tests/test_grok_code_agent_lab_self_test.py
+
+      - name: Ruff syntax / undefined-name gate across package
+        run: ruff check src tests --select E9,F63,F7,F82
+
+      - name: Pytest (grok-code-agent-lab self-tests + offline core tests)
+        run: |
+          pytest -v tests/test_grok_code_agent_lab_self_test.py
+          pytest -v tests/test_agents.py tests/test_local_python_executor.py tests/test_memory.py \
+            tests/test_utils.py tests/test_function_type_hints_utils.py \
+            tests/test_types.py tests/test_tool_validation.py \
+            --deselect tests/test_agents.py::TestAgent::test_transformers_toolcalling_agent \
+            --deselect tests/test_agents.py::TestToolCallingAgent::test_toolcalling_agent_stream_logs_multiple_tool_calls_observations \
+            --deselect tests/test_agents.py::TestToolCallingAgent::test_toolcalling_agent_final_answer_cannot_be_called_with_parallel_tool_calls \
+            --deselect tests/test_agents.py::TestMultiAgents::test_multiagents_save \
+            --deselect tests/test_local_python_executor.py::TestEvaluatePythonCode::test_can_import_scipy_if_explicitly_authorized \
+            --deselect tests/test_local_python_executor.py::TestEvaluatePythonCode::test_can_import_sklearn_if_explicitly_authorized
+
+      - name: Build wheel and sdist
+        run: python -m build

@@ -1,0 +1,42 @@
+Grok Code Agent Lab (LevelUpWorldHub/grok-code-agent-lab)
+
+This product includes software originally developed by Hugging Face
+as "smolagents" (huggingface/smolagents):
+  Original Repository: https://github.com/huggingface/smolagents
+  Original Commit SHA: 50b4bec3b1aaf3bb01a2f524ee5a2d98b85e803b
+  Original Copyright:  Copyright 2024 The HuggingFace Inc. team
+  Original License:    Apache License, Version 2.0 (preserved verbatim in LICENSE)
+
+Summary of Modifications by LevelUpWorldHub (2026):
+- src/smolagents/agents.py: `agent.run(..., max_steps=0)` is no longer silently replaced by
+  the agent's default max_steps (`max_steps or self.max_steps`); negative or non-integer
+  max_steps now raise ValueError instead of UnboundLocalError; `max_steps=0` (configured on
+  the agent) now returns the max-steps fallback instead of crashing with UnboundLocalError.
+- src/smolagents/agents.py: CodeAgent keeps an explicitly supplied custom executor even when
+  the executor object is falsy (e.g. defines __len__), and run() initializes executor
+  variables/tools whenever an executor exists (identity check instead of truthiness).
+- src/smolagents/agents.py: final_answer_checks now work with functools.partial (no __name__),
+  with legacy two-argument `(answer, memory)` checks (guided-tour `is_integer`), and are
+  enforced under `python -O` (the rejecting `assert` is replaced by an explicit check).
+- src/smolagents/agents.py: constructor validation asserts (prompt templates, managed agents,
+  tool types) and internal invariants are replaced by explicit exceptions so they hold under
+  `python -O`.
+- src/smolagents/agents.py: ToolCallingAgent subclasses receive the base `python_interpreter`
+  tool when add_base_tools=True (isinstance check instead of exact class-name check).
+- src/smolagents/agents.py: ToolCallingAgent substitutes state variables for single positional
+  tool arguments, resolves final_answer state references exactly once for both the string and
+  dict argument forms, and can execute tools that declare their own `sanitize_inputs_outputs`
+  input.
+- src/smolagents/memory.py: FinalAnswerStep.dict() no longer corrupts dict subclasses such as
+  collections.Counter, so exported steps are JSON-serializable.
+- src/smolagents/local_python_executor.py: while-loop guard stops at MAX_WHILE_ITERATIONS
+  instead of executing one extra iteration.
+- Modernized packaging metadata in pyproject.toml (distribution name grok-code-agent-lab,
+  PEP 621 SPDX license expression, Python 3.11+, pytest/ruff configuration) while keeping the
+  import name `smolagents`.
+- Added an offline CPU self-test suite (tests/test_grok_code_agent_lab_self_test.py),
+  provenance evidence (EVIDENCE.json, EVIDENCE.md), a Grok-tutor memory pack
+  (memory_pack.json, MEMORY_PACK.md), and a CPU-only GitHub Actions CI workflow
+  (.github/workflows/ci.yml). The original README is preserved as README_UPSTREAM.md.
+
+The original Apache-2.0 license terms are retained in LICENSE.
